@@ -169,61 +169,185 @@ def unreason_con(df, result, var:str, values_mM:list, nr_values=[],
                                        des]
 
 ### 跳續答
-## 數值題以外題型
-def skip(df, result, var1:str, val1:list, var2:str, val_skip:list,
-         check_date=datetime.today().strftime('%m%d'), Id='id', wno='wno', birth='birth2026', gender='gender2026', des='應答未答或不應答卻答'):
-    '''
-    跳答邏輯檢核，包含「不該答而答」「該答而未答」
-    
+## 判斷是否為跳答碼
+def is_skip_code(value, skip_codes=(96, 9999999996)):
+    """
+    判斷一個值是否為跳答碼
+
     Parameters
     ----------
-    df: pandas.Dataframe
+    value : any
+        欄位中的答案
+    skip_codes : tuple/list
+        跳答碼，例如 (96, 99999996)
+
+    Returns
+    -------
+    bool
+    """
+    if pd.isna(value):
+        return False
+
+    try:
+        return float(value) in skip_codes
+    except (ValueError, TypeError):
+        return False
+
+## 不應答卻答
+def check_skip_required(df, result, source_var: str, target_vars: list,
+                        trigger_values: list,
+                        skip_codes: list,
+                        check_date=datetime.today().strftime('%m%d'),
+                        Id='id', wno='wno',
+                        birth='birth2026', gender='gender2026',
+                        des='不應答卻答'):
+    '''
+    跳答題檢核：
+    當 source_var 選擇 trigger_values 時，
+    target_vars 必須為跳答碼。
+
+    Parameters
+    ----------
+    df: pandas.DataFrame
         原始資料
-    result: pandas.Dataframe
-        要輸出檢核結果的dataframe
-    var1: str
-        邏輯題變項名稱，僅支援類別變項
-    val1: list
-        觸發跳答邏輯的值
-    var2: str
-        被跳答變項名稱
-    val_skip:
-        被跳答題跳答碼
+
+    result: pandas.DataFrame
+        要輸出檢核結果的 dataframe
+
+    source_var: str
+        跳答起始題，例如 A
+
+    target_vars: list
+        被跳過的題目，例如 ['B', 'C']
+
+    trigger_values: list
+        觸發跳答的答案，例如 [1, 2]
+
+    skip_codes: list
+        跳答碼，例如 [96, 99999996]
+
     check_date: str
         檢核日期，預設為檢核程式執行當日
+
     Id: str
         樣本編號變項名稱，預設為'id'
+
     wno: str
         會員編號變項名稱，預設為'wno'
+
     birth: str
         出生年變項名稱，預設為'birth2026'
+
     gender: str
         性別變項名稱，預設為'gender2026'
+
     des: str
-        要輸出的不符合品說明，預設為出現不合理值或遺漏值
-    
+        要輸出的錯誤說明
+
     Returns
-    ---------
-    直接輸出檢核結果至result參數指定的dataframe
-        
+    -------
+    直接輸出檢核結果至 result
     '''
+
     for i in df.index:
-        if (df.loc[i, var1] in val1) and (df.loc[i, var2] in val_skip):
-            result.loc[len(result)] = [check_date,
-                                       df.loc[i, Id],
-                                       df.loc[i, wno],
-                                       df.loc[i, gender],
-                                       df.loc[i, birth],
-                                       f'{var1}={df.loc[i, var1]};{var2}={df.loc[i, var2]}',
-                                       des]
-        if (df.loc[i, var1] not in val1) and (df.loc[i, var2] not in val_skip):
-            result.loc[len(result)] = [check_date,
-                                       df.loc[i, Id],
-                                       df.loc[i, wno],
-                                       df.loc[i, gender],
-                                       df.loc[i, birth],
-                                       f'{var1}={df.loc[i, var1]};{var2}={df.loc[i, var2]}',
-                                       des]
+
+        # A題選擇觸發跳答的答案
+        if df.loc[i, source_var] in trigger_values:
+
+            # 檢查被跳過的題目
+            for var in target_vars:
+
+                # B/C 不是跳答碼
+                if df.loc[i, var] not in skip_codes:
+
+                    result.loc[len(result)] = [
+                        check_date,
+                        df.loc[i, Id],
+                        df.loc[i, wno],
+                        df.loc[i, gender],
+                        df.loc[i, birth],
+                        f'{source_var}={df.loc[i, source_var]}; '
+                        f'{var}={df.loc[i, var]}',
+                        des
+                    ]
+
+## 應答未答
+def check_skip_forbidden(df, result, source_var: str, target_vars: list,
+                         trigger_values: list,
+                         skip_codes: list,
+                         check_date=datetime.today().strftime('%m%d'),
+                         Id='id', wno='wno',
+                         birth='birth2026', gender='gender2026',
+                         des='應答未答'):
+    '''
+    跳答題檢核：
+    當 source_var 沒有選擇 trigger_values 時，
+    target_vars 不應該出現跳答碼。
+
+    Parameters
+    ----------
+    df: pandas.DataFrame
+        原始資料
+
+    result: pandas.DataFrame
+        要輸出檢核結果的 dataframe
+
+    source_var: str
+        跳答起始題，例如 A
+
+    target_vars: list
+        被跳過的題目，例如 ['B', 'C']
+
+    trigger_values: list
+        觸發跳答的答案，例如 [1, 2]
+
+    skip_codes: list
+        跳答碼，例如 [96, 99999996]
+
+    check_date: str
+        檢核日期，預設為檢核程式執行當日
+
+    Id: str
+        樣本編號變項名稱，預設為'id'
+
+    wno: str
+        會員編號變項名稱，預設為'wno'
+
+    birth: str
+        出生年變項名稱，預設為'birth2026'
+
+    gender: str
+        性別變項名稱，預設為'gender2026'
+
+    des: str
+        要輸出的錯誤說明
+
+    Returns
+    -------
+    直接輸出檢核結果至 result
+    '''
+
+    for i in df.index:
+
+        # A題沒有選擇觸發跳答的答案
+        if df.loc[i, source_var] not in trigger_values:
+
+            # 檢查被跳過的題目
+            for var in target_vars:
+
+                # B/C 出現跳答碼
+                if df.loc[i, var] in skip_codes:
+
+                    result.loc[len(result)] = [
+                        check_date,
+                        df.loc[i, Id],
+                        df.loc[i, wno],
+                        df.loc[i, gender],
+                        df.loc[i, birth],
+                        f'{source_var}={df.loc[i, source_var]}; '
+                        f'{var}={df.loc[i, var]}',
+                        des
+                    ]
 
 ### 複選題至少選1個
 def multi_1(df, result, var:list,
@@ -401,7 +525,26 @@ def oe_abnormal(df, oe_answer, var:str,
                                             df.loc[i, birth],
                                             f'{var}={df.loc[i, var]}',
                                             des]
-                    
+
+#### 其他手動新增報表
+def add_result(df, result, i, var_text:str, check_date=datetime.today().strftime('%m%d'), Id='id', wno='wno', birth='birth2026', gender='gender2026', des='其他檢核項目'):
+    result.loc[len(result)] = [check_date,
+                               df.loc[i, Id],
+                               df.loc[i, wno],
+                               df.loc[i, gender],
+                               df.loc[i, birth],
+                               var_text,
+                               des]
+
+def add_oe(df, oe_answer, i, var_text:str, check_date=datetime.today().strftime('%m%d'), Id='id', wno='wno', birth='birth2026', gender='gender2026', des='開放題確認'):
+    oe_answer.loc[len(oe_answer)] = [check_date,
+                               df.loc[i, Id],
+                               df.loc[i, wno],
+                               df.loc[i, gender],
+                               df.loc[i, birth],
+                               var_text,
+                               des]
+
 #### test
 if __name__ == '__main__':
     ## 定義路徑
@@ -445,16 +588,3 @@ if __name__ == '__main__':
 
     # 開放題不正常符號列出
     oe_abnormal(df, oe_answer, 'vC3o7')
-
-
-    
-
-
-
-
-
-
-
-            
-
-
