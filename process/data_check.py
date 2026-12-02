@@ -545,6 +545,31 @@ def add_oe(df, oe_answer, i, var_text:str, check_date=datetime.today().strftime(
                                var_text,
                                des]
 
+#### 開放題跳題檢核
+def oe_skip(df, result, source_var: str, trigger_value:list, target_vars: str,
+            check_date=datetime.today().strftime('%m%d'),
+            Id='id', wno='wno', birth='birth2026', gender='gender2026',
+            des='開放題跳答異常'):
+    for i in df.index:
+        if (df.loc[i, source_var] not in trigger_value) and (df.loc[i, target_vars] != ''):
+            var_text = f'{source_var}={df.loc[i, source_var]}; {target_vars}={df.loc[i, target_vars]}'
+            result.loc[len(result)] = [check_date,
+                                    df.loc[i, Id],
+                                    df.loc[i, wno],
+                                    df.loc[i, gender],
+                                    df.loc[i, birth],
+                                    var_text,
+                                    des]
+        elif (df.loc[i, source_var] in trigger_value) and (df.loc[i, target_vars] == ''):
+            var_text = f'{source_var}={df.loc[i, source_var]}; {target_vars}={df.loc[i, target_vars]}'
+            result.loc[len(result)] = [check_date,
+                                    df.loc[i, Id],
+                                    df.loc[i, wno],
+                                    df.loc[i, gender],
+                                    df.loc[i, birth],
+                                    var_text,
+                                    des]
+
 #### test
 if __name__ == '__main__':
     ## 定義路徑
